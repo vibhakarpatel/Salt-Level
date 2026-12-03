@@ -1,52 +1,40 @@
 # Salt-Level
-Checks level of salt in water softner brine tank.
 
-Utilizes utrasonic sensor attached to a Raspberry Pi to comunicate level via email or MQTT.
+Monitors salt level in a water-softener brine tank with two ultrasonic sensors, one above each salt-block bay. Readings are published to MQTT and discovered by Home Assistant.
 
-Python 2.7; not currently python 3 syntaxed.
-Utilizes paho mqtt client (not needed if not utilizing MQTT); just comment out import of mqtt if not using.
-Utilizes smtplib library for email communication.
-Currently no LCD display setup in script.
+## Requirements
 
-Email sent on a custumizable day of the week to an email address; one additional cc is setup.
-Default is Friday for standard email status of salt tank.
-Email is sent regardless of day of week if tank is empty.
+- Python 3
+- Raspberry Pi with `RPi.GPIO`
+- `paho-mqtt` (`python3 -m pip install paho-mqtt`)
+- Home Assistant MQTT integration connected to the same broker
 
-Email contains: percentage full, distance of salt from sensor, level of salt in tank, bags of salt needed to fill tank, date and time of email
+## Sensor setup
 
-MQTT is intergrated with customizable time interval.  Default is 10 mins.
-Built in error handling for MQTT broker communication failure.
+Both bays use the same calibration values (`lvTop`, `lvBlock`, `TopLv`, and `BottomLv`).
 
-Debugging has been pre-worked with the used of a single variable at the begining of the script.
-Debugging screen color codes are not all used; this is just a section that I put in all my scripts so I have the colors available without having to recreate it everytime.
+| Bay | Trigger (BCM) | Echo (BCM) |
+|---|---:|---:|
+| Bay 1 | 8 | 25 |
+| Bay 2 | 9 | 26 |
 
-Once script is working for your situation, just add to a cron job to start at boot-up.
+The sensors are read sequentially with a short pause to reduce ultrasonic cross-talk. Each Echo wait times out after 30 ms. For HC-SR04 sensors, use a voltage divider or level shifter on each Echo line before connecting it to the Raspberry Pi's 3.3 V GPIO. BCM GPIO 9 and 26 are also SPI pins, so ensure SPI is not using them.
 
-## MQTT
-Bags - How many 40lb bags of salt to fill tank  
-DebugEnabled - True or False  
-Count - # of MQTT Topics  
-MQTT_Finish - Ture or False  
-Email - True or False  
-MailDay - Day of Week email sent  
-MailDayInfo - Defines values for MailDay  
-Time - Time of last MQTT post  
-Level - Level of salt in inches from bottom of tank  
-Percent - Percentage full of salt  
-BottomLv - Just above water level  
-lvBag - Inches per bag  
-lvEmpty - Inches from top considered empty  
-lvFull - level considered full  
-lvTop - Top of tank from bottom  
+Set the broker IP, BCM pins, and calibration values in the script to match your installation before running.
 
-## Change Log
-4/8/2020  
-Added a pause between MQTT Publish Topics, due to dropped topics on some MQTT Brokers  
-Expanded MQTT Debug  
+## Home Assistant
 
-4/17/2020 1430  
-Added MQTT Topics  
-Added decimal to PercentFull and Bags  
+Enable the MQTT integration in Home Assistant and configure its broker to match `Broker_IP` and `Broker_Port`. The script publishes retained MQTT Discovery configuration automatically, creating six entities under the **Water Softener Salt** device:
 
-4/18/2020 2130  
-Added MQTT QoS and Retain  
+| Entity | Value |
+|---|---|
+| Bay 1 Fill | Percentage full |
+| Bay 1 Salt Height | Salt height in millimetres |
+| Bay 1 Blocks to Fill | Estimated blocks to fill |
+| Bay 2 Fill | Percentage full |
+| Bay 2 Salt Height | Salt height in millimetres |
+| Bay 2 Blocks to Fill | Estimated blocks to fill |
+
+Discovery settings publish to `homeassistant/sensor/.../config`. Retained sensor states publish under `water_softener_salt/bay1/` and `water_softener_salt/bay2/`. MQTT availability marks the device offline if the script disconnects.
+
+Readings are averaged from 11 samples and published every 10 minutes by default.
