@@ -1,0 +1,9 @@
+services:
+  salt-level:
+    build: .
+    container_name: salt-level
+    restart: unless-stopped
+    env_file:
+      - .env
+    devices:
+      - /dev/gpiochip0:/dev/gpiochip0
